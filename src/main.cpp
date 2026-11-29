@@ -91,30 +91,38 @@ void setup()
 
 void loop()
 {
+    sensors::ImuData imu;
+    bool hasImu = false;
+    sensors::BaroData baro;
+    bool hasBaro = false;
+    sensors::GpsData gps;
+    bool hasGPS = false;
+    sensors::PitoData pitot;
+    bool hasPitot = false;
     if (imu_tick.due())
     {
-        sensors::ImuData imu;
+        hasImu = true;
         if (read_imu(imu) && logging_ok)
             imu_logger.loggable(SENSOR, SUB_IMU, &imu);
     }
 
     if (baro_tick.due())
     {
-        sensors::BaroData baro;
+        hasBaro = true;
         if (read_baro(baro) && logging_ok)
             baro_logger.loggable(SENSOR, SUB_BARO, &baro);
     }
 
     if (gps_tick.due())
     {
-        sensors::GpsData gps;
+        hasGPS = true;
         if (read_gps(gps) && logging_ok)
             gps_logger.loggable(SENSOR, SUB_GPS, &gps);
     }
 
     if (pitot_tick.due())
     {
-        sensors::PitoData pitot;
+        hasPitot = true;
         if (read_pitot(pitot) && logging_ok)
             pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
     }
@@ -134,6 +142,20 @@ void loop()
         status_timer = 0;
         Serial.printf("log: %s dropped=%lu write_errors=%lu\n", logging_ok ? "ON" : "OFF",
                       (unsigned long)logging_dropped(), (unsigned long)write_errors);
+        if(hasBaro) {
+           Serial.printf("baroTemp=%f baroPres=%f\n", baro.temp_C, baro.pressure_Pa);
+        } else {Serial.printf("Baro no tick\n");}
+        if(hasGPS) {
+            Serial.printf("gpsLat=%lf gpsLong=%lf gpsAlt=%f gpsGrSpd=%f gpsNVel=%f gpsEVel=%f gpsDVel=%f\n",
+                gps.latitude, gps.longitude, gps.altitude, gps.gr_speed, gps.n_vel, gps.e_vel, gps.d_vel);
+        } else {Serial.printf("GPS no tick\n");}
+        if(hasImu) {
+             Serial.printf("imuAccelX=%f imuAccelY=%f imuAccelZ=%f imuGyroX=%f imuGyroY=%f imuGyroZ=%f imuMagX=%f imuMagY=%f imuMagZ=%f\n", 
+                imu.accelX, imu.accelY, imu.accelZ, imu.gyroX, imu.gyroY, imu.gyroZ, imu.magX, imu.magY, imu.magZ);
+        } else {Serial.printf("Imu no tick\n");}
+        if(hasPitot) {
+            Serial.printf("baroTemp=%f baroPres=%f\n", baro.temp_C, baro.pressure_Pa);
+        } else {Serial.printf("Pitot no tick\n");}
     }
 
     if (blink_timer >= (logging_ok ? 500u : 100u))
