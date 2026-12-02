@@ -23,7 +23,10 @@ namespace sensors
 
     bool ImuK::begin()
     {
-        bool ok = m_sensor.begin();
+        // The SparkFun library does not start the I2C port itself
+        Wire.begin();
+        bool ok = m_sensor.begin(); // I2C on Wire, AG 0x6B, M 0x1E
+
         m_health.begin(ok);
 
         return ok;

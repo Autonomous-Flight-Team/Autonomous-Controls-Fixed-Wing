@@ -16,13 +16,13 @@ namespace sensors
             baro_small_recover_threshold,
             baro_full_recover_threshold)
     {
-        
+
     }
 
     bool Barometer::begin()
     {
         Wire.begin();
-        bool ok = !(m_sensor.begin_I2C(0x77));
+        bool ok = m_sensor.begin_I2C(0x77);
         m_health.begin(ok);
         if(ok) {
             m_sensor.setTemperatureOversampling(BMP3_OVERSAMPLING_2X);
