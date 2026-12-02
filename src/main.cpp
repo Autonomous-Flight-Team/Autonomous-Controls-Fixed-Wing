@@ -99,32 +99,21 @@ void loop()
     bool hasGPS = false;
     sensors::PitoData pitot;
     bool hasPitot = false;
-    if (imu_tick.due())
-    {
+    if (read_imu(imu) && logging_ok) {
+        imu_logger.loggable(SENSOR, SUB_IMU, &imu);
         hasImu = true;
-        if (read_imu(imu) && logging_ok)
-            imu_logger.loggable(SENSOR, SUB_IMU, &imu);
     }
-
-    if (baro_tick.due())
-    {
+    if (read_baro(baro) && logging_ok) {
+        baro_logger.loggable(SENSOR, SUB_BARO, &baro);
         hasBaro = true;
-        if (read_baro(baro) && logging_ok)
-            baro_logger.loggable(SENSOR, SUB_BARO, &baro);
     }
-
-    if (gps_tick.due())
-    {
+    if (read_gps(gps) && logging_ok) {
+        gps_logger.loggable(SENSOR, SUB_GPS, &gps);
         hasGPS = true;
-        if (read_gps(gps) && logging_ok)
-            gps_logger.loggable(SENSOR, SUB_GPS, &gps);
     }
-
-    if (pitot_tick.due())
-    {
+    if (read_pitot(pitot) && logging_ok) {
+        pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
         hasPitot = true;
-        if (read_pitot(pitot) && logging_ok)
-            pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
     }
 
     if (logging_ok && !write_to_sd())
