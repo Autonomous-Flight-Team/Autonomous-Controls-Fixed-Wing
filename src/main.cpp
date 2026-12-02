@@ -50,22 +50,22 @@ static elapsedMillis status_timer, blink_timer;
 
 static bool read_imu(sensors::ImuData &d)
 {
-    d = {0.0f, 0.0f, 9.81f, 0.0f, 0.0f, 0.0f, 0.2f, 0.0f, -0.4f}; // TODO real IMU read
+    d = imu_logger.get();
     return true;
 }
 static bool read_baro(sensors::BaroData &d)
 {
-    d = {21.5f, 101325.0f}; // TODO real barometer read
+    d = baro_logger.get();
     return true;
 }
 static bool read_gps(sensors::GpsData &d)
 {
-    d = {47.6062, -122.3321, 56.0f, 0.0f, 0.0f, 0.0f, 0.0f, 22, 13, 45, 59, 0}; // TODO real GPS read
+    d = gps_logger.get();
     return true;
 }
 static bool read_pitot(sensors::PitoData &d)
 {
-    d = {101325.0f, 21.5f}; // TODO real pitot read
+    d = pitot_logger.get();
     return true;
 }
 
@@ -143,7 +143,7 @@ void loop()
                 imu.accelX, imu.accelY, imu.accelZ, imu.gyroX, imu.gyroY, imu.gyroZ, imu.magX, imu.magY, imu.magZ);
         } else {Serial.printf("Imu no tick\n");}
         if(hasPitot) {
-            Serial.printf("baroTemp=%f baroPres=%f\n", baro.temp_C, baro.pressure_Pa);
+            Serial.printf("pitotTemp=%f pitotPres=%f\n", pitot.die_temp_C, pitot.pressure_Pa);
         } else {Serial.printf("Pitot no tick\n");}
     }
 
