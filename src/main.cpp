@@ -44,9 +44,6 @@ static sensors::Gps gps_logger;
 static sensors::Pito pitot_logger;
 static sensors::SensorHealth health_logger;
 
-// DEBUG: print and wait until it is sent, so the text survives a crash right after
-#define DBG(msg) do { Serial.println(msg); Serial.flush(); } while (0)
-
 static bool logging_ok = false;
 static uint32_t write_errors = 0;
 static elapsedMillis status_timer, blink_timer;
@@ -118,44 +115,36 @@ static bool hasPitot = false;
 
 void loop()
 {
-    static uint32_t dbg_pass = 0; // DEBUG: trace the first few loop() passes
-    const bool dbg = dbg_pass++ < 3;
-    if (dbg) { Serial.printf("DEBUG loop %lu: start\n", (unsigned long)dbg_pass); Serial.flush(); }
     // loop() runs back-to-back as fast as the CPU allows; each sensor is only
     // read and logged when its Periodic says its rate interval has elapsed.
     if (imu_tick.due() && read_imu(imu))
     {
         hasImu = true;
-        if (dbg) DBG("DEBUG loop: logging imu");
         if (logging_ok)
             imu_logger.loggable(SENSOR, SUB_IMU, &imu);
     }
     if (baro_tick.due() && read_baro(baro))
     {
         hasBaro = true;
-        if (dbg) DBG("DEBUG loop: logging baro");
         if (logging_ok)
             baro_logger.loggable(SENSOR, SUB_BARO, &baro);
     }
     if (gps_tick.due() && read_gps(gps))
     {
         hasGPS = true;
-        if (dbg) DBG("DEBUG loop: logging gps");
         if (logging_ok)
             gps_logger.loggable(SENSOR, SUB_GPS, &gps);
     }
     if (pitot_tick.due() && read_pitot(pitot))
     {
         hasPitot = true;
-        if (dbg) DBG("DEBUG loop: logging pitot");
         if (logging_ok)
             pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
     }
 
-    if (dbg) DBG("DEBUG loop: sensors logged, calling write_to_sd()");
-    if (logging_ok && !write_to_sd())
+    if (logging_ok && !write_to_sd()) {
         write_errors++;
-    if (dbg) DBG("DEBUG loop: write_to_sd() returned");
+    }
 
     if (Serial.available() && Serial.read() == 'q')
     {
@@ -185,7 +174,6 @@ void loop()
         } else {Serial.printf("Pitot no tick\n");}
     }
 
-    if (dbg) DBG("DEBUG loop: reached blink");
     if (blink_timer >= (logging_ok ? 500u : 100u))
     {
         blink_timer = 0;
