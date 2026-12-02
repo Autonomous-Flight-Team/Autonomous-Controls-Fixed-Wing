@@ -44,6 +44,9 @@ static sensors::Gps gps_logger;
 static sensors::Pito pitot_logger;
 static sensors::SensorHealth health_logger;
 
+// DEBUG: print and wait until it is sent, so the text survives a crash right after
+#define DBG(msg) do { Serial.println(msg); Serial.flush(); } while (0)
+
 static bool logging_ok = false;
 static uint32_t write_errors = 0;
 static elapsedMillis status_timer, blink_timer;
@@ -76,8 +79,20 @@ void setup()
     {
     }
     pinMode(LED_BUILTIN, OUTPUT);
-    
+    digitalWrite(LED_BUILTIN, HIGH); // DEBUG: solid LED = reached setup()
+    if (CrashReport)                 // DEBUG: prints details of a hard fault from the previous boot
+        Serial.print(CrashReport);
+    // Sensors must be begun before get(): without it the IMU driver talks to an
+    // uninitialized I2C/SPI bus and blocks forever on the first read.
+    Serial.printf("IMU begin: %s\n", imu_logger.begin() ? "ok" : "FAILED");
+    Serial.printf("Baro begin: %s\n", baro_logger.begin() ? "ok" : "FAILED");
+    Serial.printf("GPS begin: %s\n", gps_logger.begin() ? "ok" : "FAILED");
+    Serial.printf("Pitot begin: %s\n", pitot_logger.begin() ? "ok" : "FAILED");
+
+    Serial.println("DEBUG boot: setup reached, calling initialize_sd()");
+
     logging_ok = initialize_sd();
+    Serial.println("DEBUG boot: initialize_sd() returned");
     if (!logging_ok)
     Serial.println("[ERROR] Logging disabled: SD init failed. Continuing without logging.");
     else
@@ -87,37 +102,60 @@ void setup()
         health_logger = sensors::SensorHealth(limits);
         health_logger.loggable(SENSOR, SUB_SENSOR_TRUST, &limits);
     }
+    Serial.println("DEBUG boot: setup done, entering loop()");
 }
+
+// Last sample from each sensor, kept across loop() passes so the status
+// print can show it even when that sensor didn't tick on the same pass.
+static sensors::ImuData imu;
+static bool hasImu = false;
+static sensors::BaroData baro;
+static bool hasBaro = false;
+static sensors::GpsData gps;
+static bool hasGPS = false;
+static sensors::PitoData pitot;
+static bool hasPitot = false;
 
 void loop()
 {
-    sensors::ImuData imu;
-    bool hasImu = false;
-    sensors::BaroData baro;
-    bool hasBaro = false;
-    sensors::GpsData gps;
-    bool hasGPS = false;
-    sensors::PitoData pitot;
-    bool hasPitot = false;
-    if (read_imu(imu) && logging_ok) {
-        imu_logger.loggable(SENSOR, SUB_IMU, &imu);
+    static uint32_t dbg_pass = 0; // DEBUG: trace the first few loop() passes
+    const bool dbg = dbg_pass++ < 3;
+    if (dbg) { Serial.printf("DEBUG loop %lu: start\n", (unsigned long)dbg_pass); Serial.flush(); }
+    // loop() runs back-to-back as fast as the CPU allows; each sensor is only
+    // read and logged when its Periodic says its rate interval has elapsed.
+    if (imu_tick.due() && read_imu(imu))
+    {
         hasImu = true;
+        if (dbg) DBG("DEBUG loop: logging imu");
+        if (logging_ok)
+            imu_logger.loggable(SENSOR, SUB_IMU, &imu);
     }
-    if (read_baro(baro) && logging_ok) {
-        baro_logger.loggable(SENSOR, SUB_BARO, &baro);
+    if (baro_tick.due() && read_baro(baro))
+    {
         hasBaro = true;
+        if (dbg) DBG("DEBUG loop: logging baro");
+        if (logging_ok)
+            baro_logger.loggable(SENSOR, SUB_BARO, &baro);
     }
-    if (read_gps(gps) && logging_ok) {
-        gps_logger.loggable(SENSOR, SUB_GPS, &gps);
+    if (gps_tick.due() && read_gps(gps))
+    {
         hasGPS = true;
+        if (dbg) DBG("DEBUG loop: logging gps");
+        if (logging_ok)
+            gps_logger.loggable(SENSOR, SUB_GPS, &gps);
     }
-    if (read_pitot(pitot) && logging_ok) {
-        pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
+    if (pitot_tick.due() && read_pitot(pitot))
+    {
         hasPitot = true;
+        if (dbg) DBG("DEBUG loop: logging pitot");
+        if (logging_ok)
+            pitot_logger.loggable(SENSOR, SUB_PITOT, &pitot);
     }
 
+    if (dbg) DBG("DEBUG loop: sensors logged, calling write_to_sd()");
     if (logging_ok && !write_to_sd())
         write_errors++;
+    if (dbg) DBG("DEBUG loop: write_to_sd() returned");
 
     if (Serial.available() && Serial.read() == 'q')
     {
@@ -147,6 +185,7 @@ void loop()
         } else {Serial.printf("Pitot no tick\n");}
     }
 
+    if (dbg) DBG("DEBUG loop: reached blink");
     if (blink_timer >= (logging_ok ? 500u : 100u))
     {
         blink_timer = 0;
