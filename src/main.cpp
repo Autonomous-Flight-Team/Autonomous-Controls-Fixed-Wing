@@ -51,22 +51,22 @@ static elapsedMillis status_timer, blink_timer;
 static bool read_imu(sensors::ImuData &d)
 {
     d = imu_logger.get();
-    return true;
+    return imu_logger.isFresh();
 }
 static bool read_baro(sensors::BaroData &d)
 {
     d = baro_logger.get();
-    return true;
+    return baro_logger.isFresh();
 }
 static bool read_gps(sensors::GpsData &d)
 {
     d = gps_logger.get();
-    return true;
+    return gps_logger.isFresh();
 }
 static bool read_pitot(sensors::PitoData &d)
 {
     d = pitot_logger.get();
-    return true;
+    return pitot_logger.isFresh();
 }
 
 void setup()
