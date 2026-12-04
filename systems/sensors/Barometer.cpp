@@ -44,16 +44,12 @@ namespace sensors
 
     BaroData Barometer::get()
     {
-        if (m_sensor.performReading())
-        {
-            m_stats.temp_C = m_sensor.temperature;
+        bool success = m_sensor.performReading();
+        if(success) {
             m_stats.pressure_Pa = m_sensor.pressure;
-            m_health.update_sensor_freshness(false);
+            m_stats.temp_C = m_sensor.temperature;
         }
-        else
-        {
-            m_health.update_sensor_freshness(true);
-        }
+        m_health.update_sensor_freshness(success);
         return m_stats;
     }
 
