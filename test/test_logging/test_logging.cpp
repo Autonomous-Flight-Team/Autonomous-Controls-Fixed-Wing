@@ -54,11 +54,20 @@ void tearDown(void) {}
 
 // ---- initialization --------------------------------------------------------
 
-void test_init_opens_log_file_in_append_mode(void)
+void test_init_creates_new_log_file(void)
 {
     TEST_ASSERT_EQUAL_INT(1, g_sd.open_calls);
-    TEST_ASSERT_EQUAL_STRING("datalog.bin", g_sd.filename.c_str());
-    TEST_ASSERT_EQUAL_INT(O_WRONLY | O_CREAT | O_AT_END, g_sd.open_flags);
+    TEST_ASSERT_EQUAL_STRING("datalog_0000.bin", g_sd.filename.c_str());
+    TEST_ASSERT_EQUAL_INT(O_WRONLY | O_CREAT | O_EXCL, g_sd.open_flags);
+}
+
+void test_init_never_reuses_existing_log(void)
+{
+    g_sd.reset();
+    g_sd.existing = {"datalog_0000.bin", "datalog_0001.bin", "datalog_0003.bin"};
+    TEST_ASSERT_TRUE(initialize_sd());
+    TEST_ASSERT_EQUAL_STRING("datalog_0002.bin", g_sd.filename.c_str());
+    TEST_ASSERT_EQUAL_INT(1, g_sd.open_calls);
 }
 
 void test_init_fails_when_sd_begin_fails(void)
@@ -441,7 +450,8 @@ void test_init_clears_lost_byte_count(void)
 int main(int, char **)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_init_opens_log_file_in_append_mode);
+    RUN_TEST(test_init_creates_new_log_file);
+    RUN_TEST(test_init_never_reuses_existing_log);
     RUN_TEST(test_init_fails_when_sd_begin_fails);
     RUN_TEST(test_init_fails_when_file_cannot_open);
     RUN_TEST(test_init_clears_buffer_and_drop_counter);

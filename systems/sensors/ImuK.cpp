@@ -93,7 +93,7 @@ namespace sensors
     bool ImuK::loggable(uint8_t system_code, uint8_t subsystem_code, const void *structPtr) const
     {
         const ImuData *imu = static_cast<const ImuData *>(structPtr);
-        uint8_t b[36];
+        uint8_t b[37];
 
         put_f32_be(&b[0], imu->accelX);
         put_f32_be(&b[4], imu->accelY);
@@ -104,6 +104,7 @@ namespace sensors
         put_f32_be(&b[24], imu->magX);
         put_f32_be(&b[28], imu->magY);
         put_f32_be(&b[32], imu->magZ);
+        b[36] = (uint8_t)m_health.get_status();
 
         return log_message(system_code, subsystem_code, LOG_INFO, b, sizeof(b));
     }

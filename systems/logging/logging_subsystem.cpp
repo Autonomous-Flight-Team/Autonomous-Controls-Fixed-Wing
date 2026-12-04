@@ -18,7 +18,6 @@ static ringbuf_t buffer;
 static uint8_t backing_buffer[BUFFER_SIZE];
 static RingBuffer logging_buffer;
 
-static const char *filename = "datalog.bin";
 static volatile uint32_t packet_drop = 0;
 static uint32_t bytes_lost = 0; // popped from the buffer but not written to SD
 
@@ -36,12 +35,19 @@ bool initialize_sd()
     }
     packet_drop = 0; // fresh buffer, fresh drop and loss counts
     bytes_lost = 0;
-    if (!myFile.open(filename, O_WRONLY | O_CREAT | O_AT_END))
+    // One file per boot: datalog_0000.bin, datalog_0001.bin, ... O_EXCL never reuses an existing log.
+    // risk: boot does one exists() per old log, slow past ~1000 files; clear the card before then.
+    char filename[20];
+    unsigned id = 0;
+    do
+        snprintf(filename, sizeof(filename), "datalog_%04u.bin", id);
+    while (sd.exists(filename) && ++id < 10000);
+    if (id >= 10000 || !myFile.open(filename, O_WRONLY | O_CREAT | O_EXCL))
     {
-        Serial.println("[ERROR] Could not open log file.");
+        Serial.println("[ERROR] Could not create log file.");
         return false;
     }
-    Serial.println("[SUCCESS] Logging ready.");
+    Serial.printf("[SUCCESS] Logging to %s\n", filename);
     return true;
 }
 

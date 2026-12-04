@@ -113,7 +113,7 @@ namespace sensors
         }
     }
 
-    sensor_status SensorHealth::get_status()
+    sensor_status SensorHealth::get_status() const
     {
         return m_status;
     }

@@ -15,20 +15,38 @@ HEADER = 10  # START(2), sys, sub, level, ts(4), len
 
 LEVELS = {0x00: "INFO", 0x0F: "WARN", 0xFF: "ERROR"}
 
+# sensors::sensor_status (systems/sensors/SensorStatus.h)
+STATUS = {0: "UNINITIALIZED", 1: "NOMINAL", 2: "DEGRADED", 3: "FAILED"}
+
 # (system, subsystem) -> (name, struct format, field names)
 # ">" = big-endian; Teensy `int` is 32-bit. Add new sensors here.
+# Sensor records end in a 1-byte "status"; logs from before it was added still decode without it.
 DECODERS = {
-    (0x00, 0x01): ("IMU", ">9f", ("accelX", "accelY", "accelZ", "gyroX", "gyroY", "gyroZ",
-                                  "magX", "magY", "magZ")),
-    (0x00, 0x02): ("BARO", ">2f", ("temp_C", "pressure_Pa")),
-    (0x00, 0x04): ("PITOT", ">2f", ("pressure_Pa", "die_temp_C")),
+    (0x00, 0x01): ("IMU", ">9fB", ("accelX", "accelY", "accelZ", "gyroX", "gyroY", "gyroZ",
+                                   "magX", "magY", "magZ", "status")),
+    (0x00, 0x02): ("BARO", ">2fB", ("temp_C", "pressure_Pa", "status")),
+    (0x00, 0x04): ("PITOT", ">2fB", ("pressure_Pa", "die_temp_C", "status")),
     (0x00, 0x05): ("SENSOR_TRUST", ">4B", ("fail_threshold", "full_fail_threshold",
                                            "success_threshold_from_degraded",
                                            "success_threshold_from_failed")),
-    (0x00, 0x03): ("GPS", ">2d5f4bi", ("latitude", "longitude", "altitude", "gr_speed",
-                                       "n_vel", "e_vel", "d_vel",
-                                       "utc_day", "utc_hour", "utc_min", "utc_sec", "utc_nanosec")),
+    (0x00, 0x03): ("GPS", ">2d5f4biB", ("latitude", "longitude", "altitude", "gr_speed",
+                                        "n_vel", "e_vel", "d_vel",
+                                        "utc_day", "utc_hour", "utc_min", "utc_sec", "utc_nanosec",
+                                        "status")),
 }
+
+
+def layout(key, plen):
+    """(name, fmt, fields) for a payload of plen bytes, or None if unknown or wrong size."""
+    entry = DECODERS.get(key)
+    if entry is None:
+        return None
+    name, fmt, fields = entry
+    if struct.calcsize(fmt) == plen:
+        return entry
+    if fields[-1] == "status" and struct.calcsize(fmt[:-1]) == plen:  # pre-status log
+        return name, fmt[:-1], fields[:-1]
+    return None
 
 
 def parse(data: bytes, allow_unknown: bool = False):
@@ -55,8 +73,7 @@ def parse(data: bytes, allow_unknown: bool = False):
         valid = end + len(END) <= n and data[end:end + len(END)] == END
         if valid and not allow_unknown:
             # known sensor with the expected payload size, else treat as a false start
-            entry = DECODERS.get((system, sub))
-            valid = entry is not None and struct.calcsize(entry[1]) == plen
+            valid = layout((system, sub), plen) is not None
         if not valid:
             yield None, 1  # false start inside data, corruption, or truncation: skip 1 byte
             i += 1
@@ -70,13 +87,17 @@ def parse(data: bytes, allow_unknown: bool = False):
 
 
 def decode_payload(pkt):
-    entry = DECODERS.get((pkt["system"], pkt["sub"]))
+    key = (pkt["system"], pkt["sub"])
+    entry = layout(key, len(pkt["payload"]))
     if not entry:
-        return f"UNKNOWN_{pkt['system']:02X}_{pkt['sub']:02X}", {"raw": pkt["payload"].hex()}
+        if key not in DECODERS:
+            return f"UNKNOWN_{key[0]:02X}_{key[1]:02X}", {"raw": pkt["payload"].hex()}
+        return DECODERS[key][0], {"raw": pkt["payload"].hex(), "error": "size mismatch"}
     name, fmt, fields = entry
-    if struct.calcsize(fmt) != len(pkt["payload"]):
-        return name, {"raw": pkt["payload"].hex(), "error": "size mismatch"}
-    return name, dict(zip(fields, struct.unpack(fmt, pkt["payload"])))
+    out = dict(zip(fields, struct.unpack(fmt, pkt["payload"])))
+    if "status" in out:
+        out["status"] = STATUS.get(out["status"], f"0x{out['status']:02X}")
+    return name, out
 
 
 def main():

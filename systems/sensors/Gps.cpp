@@ -65,7 +65,7 @@ namespace sensors
     bool Gps::loggable(uint8_t system_code, uint8_t subsystem_code, const void *structPtr) const
     {
         const GpsData *gps = static_cast<const GpsData *>(structPtr);
-        uint8_t g[44];
+        uint8_t g[45];
 
         put_f64_be(&g[0], gps->latitude);
         put_f64_be(&g[8], gps->longitude);
@@ -79,6 +79,7 @@ namespace sensors
         g[38] = (uint8_t)gps->utc_min;
         g[39] = (uint8_t)gps->utc_sec;
         put_be32(&g[40], (uint32_t)gps->utc_nanosec);
+        g[44] = (uint8_t)m_health.get_status();
 
         return log_message(system_code, subsystem_code, LOG_INFO, g, sizeof(g));
     }

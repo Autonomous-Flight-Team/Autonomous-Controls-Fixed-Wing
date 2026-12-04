@@ -37,7 +37,7 @@ namespace sensors
         void degrade();
         // Gets the sensor status
         // return - The status of the sensor
-        sensor_status get_status();
+        sensor_status get_status() const;
         // Updates the sensor for a failed read
         void on_success();
         // Updates the sensor for a successful read

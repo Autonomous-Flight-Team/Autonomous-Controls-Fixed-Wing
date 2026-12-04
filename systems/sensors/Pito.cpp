@@ -52,10 +52,11 @@ namespace sensors
     bool Pito::loggable(uint8_t system_code, uint8_t subsystem_code, const void *structPtr) const
     {
         const PitoData *pitot = static_cast<const PitoData *>(structPtr);
-        uint8_t b[8];
+        uint8_t b[9];
 
         put_f32_be(&b[0], pitot->pressure_Pa);
         put_f32_be(&b[4], pitot->die_temp_C);
+        b[8] = (uint8_t)m_health.get_status();
 
         return log_message(system_code, subsystem_code, LOG_INFO, b, sizeof(b));
     }
