@@ -100,10 +100,45 @@ def decode_payload(pkt):
     return name, out
 
 
+def write_csvs(out_prefix, rows):
+    base = out_prefix[:-4] if out_prefix.lower().endswith(".csv") else out_prefix
+    schema = {name: fields for name, _, fields in DECODERS.values()}
+    grouped = {}
+    unknown_rows = []
+
+    for ts, name, lvl, fields in rows:
+        if name not in schema or "error" in fields:
+            unknown_rows.append((ts, lvl, name, fields["raw"]))
+        else:
+            grouped.setdefault(name, []).append((ts, lvl, fields))
+
+    written = []
+    for name, sensor_rows in grouped.items():
+        path = f"{base}_{name}.csv"
+        cols = schema[name]
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["timestamp_ms", "level", *cols])
+            for ts, lvl, fields in sensor_rows:
+                w.writerow([ts, lvl, *(fields.get(c, "") for c in cols)])
+        written.append((path, len(sensor_rows)))
+
+    if unknown_rows:
+        path = f"{base}_UNKNOWN.csv"
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["timestamp_ms", "level", "name", "raw"])
+            w.writerows(unknown_rows)
+        written.append((path, len(unknown_rows)))
+
+    return written
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("file", help="datalog.bin")
-    ap.add_argument("--csv", metavar="OUT", help="write CSV to OUT instead of printing")
+    ap.add_argument("--csv", metavar="OUT",
+                    help="write per-sensor CSVs (OUT_<SENSOR>.csv) instead of printing")
     ap.add_argument("--allow-unknown", action="store_true",
                     help="accept packets from sensors not listed in DECODERS (raw hex output)")
     args = ap.parse_args()
@@ -121,11 +156,8 @@ def main():
         rows.append((pkt["ts"], name, LEVELS.get(pkt["level"], f"0x{pkt['level']:02X}"), fields))
 
     if args.csv:
-        with open(args.csv, "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["timestamp_ms", "sensor", "level", "data"])
-            for ts, name, lvl, fields in rows:
-                w.writerow([ts, name, lvl, ";".join(f"{k}={v}" for k, v in fields.items())])
+        for path, count in write_csvs(args.csv, rows):
+            print(f"wrote {path} ({count} rows)", file=sys.stderr)
     else:
         for ts, name, lvl, fields in rows:
             print(f"{ts:>10} ms  {name:<6} {lvl:<5} {fields}")
