@@ -25,9 +25,9 @@ namespace sensors
         bool ok = m_sensor.begin_I2C(0x77);
         m_health.begin(ok);
         if(ok) {
-            m_sensor.setTemperatureOversampling(BMP3_OVERSAMPLING_2X);
-            m_sensor.setPressureOversampling(BMP3_OVERSAMPLING_8X);
-            m_sensor.setIIRFilterCoeff(BMP3_IIR_FILTER_COEFF_3);
+            m_sensor.setTemperatureOversampling(BMP3_NO_OVERSAMPLING);
+            m_sensor.setPressureOversampling(BMP3_NO_OVERSAMPLING);
+            m_sensor.setIIRFilterCoeff(BMP3_IIR_FILTER_DISABLE);
         }
         return ok;
     }

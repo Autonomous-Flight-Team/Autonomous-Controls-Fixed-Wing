@@ -156,8 +156,9 @@ void loop()
     if (status_timer >= 5000)
     {
         status_timer = 0;
-        Serial.printf("log: %s dropped=%lu write_errors=%lu\n", logging_ok ? "ON" : "OFF",
-                      (unsigned long)logging_dropped(), (unsigned long)write_errors);
+        // Same clock as the log's timestamp_ms, so serial lines line up with decoded logs.
+        Serial.printf("t=%lu ms log: %s dropped=%lu write_errors=%lu\n", (unsigned long)millis(),
+                      logging_ok ? "ON" : "OFF", (unsigned long)logging_dropped(), (unsigned long)write_errors);
         if(hasBaro) {
            Serial.printf("baroTemp=%f baroPres=%f\n", baro.temp_C, baro.pressure_Pa);
         } else {Serial.printf("Baro no tick\n");}
